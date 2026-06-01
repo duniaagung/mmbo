@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MMWO System – Mill Maintenance Work Order</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Mono&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{--bg:#f5f4f0;--surface:#fff;--s2:#f1f0ec;--bd:rgba(0,0,0,0.1);--bd2:rgba(0,0,0,0.18);--tx:#1a1a18;--tx2:#6b6b66;--tx3:#9a9a94;--blue:#1a6fd4;--blue-bg:#e6f1fb;--green:#3B6D11;--green-bg:#eaf3de;--amber:#BA7517;--amber-bg:#faeeda;--red:#A32D2D;--red-bg:#fcebeb;--sb:#1a2332;--r:10px;--rs:6px;--font:'DM Sans',sans-serif;--mono:'DM Mono',monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:var(--font);font-size:14px;color:var(--tx);background:var(--bg)}
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:210px;min-width:210px;background:var(--sb);display:flex;flex-direction:column;overflow-y:auto}
+.sb-logo{padding:18px 20px 14px;font-size:15px;font-weight:500;color:#fff;border-bottom:0.5px solid rgba(255,255,255,0.08)}
+.sb-nav{flex:1;padding:8px 0 20px}
+.ni{display:flex;align-items:center;gap:9px;padding:8px 20px;font-size:12.5px;color:rgba(255,255,255,0.62);cursor:pointer;border-left:3px solid transparent;transition:background .12s,color .12s}
+.ni:hover{background:rgba(255,255,255,0.06);color:#fff}
+.ni.on{color:#4db8e8;border-left-color:#4db8e8;background:rgba(77,184,232,0.09)}
+.ni svg{width:15px;height:15px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.topbar{background:var(--surface);border-bottom:0.5px solid var(--bd);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.tb-title{font-size:15px;font-weight:500}
+.tb-mill{font-size:11px;color:var(--tx2);text-transform:uppercase;letter-spacing:.07em;margin-top:1px}
+.tb-r{display:flex;align-items:center;gap:12px}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;cursor:pointer}
+.content{flex:1;overflow-y:auto;padding:22px 24px}
+.view{display:none}
+.view.active{display:block}
+.card{background:var(--surface);border:0.5px solid var(--bd);border-radius:var(--r);padding:18px 20px;margin-bottom:14px}
+.card-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px}
+.card-title{font-size:14px;font-weight:500}
+.card-sub{font-size:11px;color:var(--tx2);margin-top:2px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.sm{background:var(--s2);border-radius:var(--rs);padding:13px 15px}
+.sm-lbl{font-size:11px;color:var(--tx2);margin-bottom:5px}
+.sm-val{font-size:24px;font-weight:500;line-height:1}
+.sm-sub{font-size:11px;color:var(--tx3);margin-top:4px}
+.c-blue{color:var(--blue)}.c-green{color:var(--green)}.c-amber{color:var(--amber)}.c-red{color:var(--red)}
+.bdg{display:inline-flex;align-items:center;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:500;white-space:nowrap}
+.b-open{background:var(--green-bg);color:var(--green)}.b-prog{background:var(--amber-bg);color:var(--amber)}
+.b-clos{background:var(--s2);color:var(--tx2);border:0.5px solid var(--bd)}.b-blue{background:var(--blue);color:#fff}
+.b-gray{background:#5F5E5A;color:#fff}.b-good{background:var(--green-bg);color:var(--green)}
+.b-warn{background:var(--amber-bg);color:var(--amber)}.b-bad{background:var(--red-bg);color:var(--red)}
+.b-info{background:var(--blue-bg);color:#0C447C}.b-eq{background:var(--amber-bg);color:var(--amber)}
+.b-mech{background:var(--blue-bg);color:#0C447C}
+table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+th{text-align:left;padding:7px 10px;color:var(--tx2);font-weight:500;font-size:11px;border-bottom:0.5px solid var(--bd);background:var(--s2)}
+td{padding:10px;border-bottom:0.5px solid var(--bd);vertical-align:middle;line-height:1.4}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--s2)}
+.wo-link{color:var(--blue);cursor:pointer;font-weight:500}
+.wo-link:hover{text-decoration:underline}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.field label{font-size:12px;color:var(--tx2);font-weight:500}
+.req{color:var(--red)}
+.field input,.field select,.field textarea{border:0.5px solid var(--bd2);border-radius:var(--rs);padding:8px 11px;font-size:13px;font-family:var(--font);background:var(--surface);color:var(--tx);width:100%}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,111,212,.1)}
+.field textarea{resize:vertical;min-height:76px;line-height:1.5}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btn{border-radius:var(--rs);padding:8px 16px;font-size:13px;font-weight:500;cursor:pointer;font-family:var(--font);display:inline-flex;align-items:center;gap:6px;transition:background .12s}
+.btn-p{background:var(--blue);color:#fff;border:none}.btn-p:hover{background:#1560be}
+.btn-s{background:var(--surface);color:var(--tx);border:0.5px solid var(--bd2)}.btn-s:hover{background:var(--s2)}
+.btn-d{background:var(--surface);color:var(--red);border:0.5px solid #F09595}.btn-d:hover{background:var(--red-bg)}
+.btn-sm{border:0.5px solid var(--bd2);border-radius:var(--rs);padding:4px 10px;font-size:11px;cursor:pointer;background:var(--surface);color:var(--tx);font-family:var(--font);margin-right:4px}
+.btn-sm:hover{background:var(--s2)}
+.pri-row{display:flex;gap:8px}
+.pb{flex:1;padding:7px 4px;border:0.5px solid var(--bd2);border-radius:var(--rs);font-size:12px;font-weight:500;cursor:pointer;background:var(--surface);color:var(--tx2);text-align:center}
+.pb.sp1{background:var(--red-bg);color:var(--red);border-color:#F09595}
+.pb.sp2{background:var(--amber-bg);color:var(--amber);border-color:#FAC775}
+.pb.sp3{background:#fff8e1;color:#856404;border-color:#ffd54f}
+.pb.sp4{background:var(--blue-bg);color:#0C447C;border-color:#85B7EB}
+.pb-wrap{display:flex;align-items:center;gap:8px}
+.pb-bg{flex:1;height:6px;background:var(--s2);border-radius:3px;overflow:hidden;min-width:50px}
+.pb-fg{height:100%;border-radius:3px}
+.pb-pct{font-size:11px;min-width:32px;text-align:right}
+.tab-row{display:flex;border-bottom:0.5px solid var(--bd);margin-bottom:16px}
+.tab{padding:8px 16px;font-size:12px;font-weight:500;cursor:pointer;color:var(--tx2);border-bottom:2px solid transparent;margin-bottom:-0.5px;white-space:nowrap}
+.tab:hover{color:var(--tx)}.tab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.frow{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:14px;border-bottom:0.5px solid var(--bd)}
+.fg{display:flex;flex-direction:column;gap:4px}
+.fg label{font-size:11px;color:var(--tx2);font-weight:500}
+.fg select,.fg input[type=date]{border:0.5px solid var(--bd2);border-radius:var(--rs);padding:5px 8px;font-size:12px;background:var(--surface);color:var(--tx);height:31px;font-family:var(--font)}
+.tbl-info{font-size:11px;color:var(--tx2);margin-bottom:8px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx2)}
+.leg-dot{width:10px;height:10px;border-radius:2px}
+.alert{display:flex;gap:12px;padding:12px 14px;border-radius:var(--rs);margin-bottom:10px}
+.alert svg{width:18px;height:18px;flex-shrink:0;margin-top:1px}
+.alert-title{font-size:12px;font-weight:500;margin-bottom:3px}
+.alert-body{font-size:12px;line-height:1.5}
+.alert-red{background:var(--red-bg);border:0.5px solid #F09595}
+.alert-amber{background:var(--amber-bg);border:0.5px solid #FAC775}
+.alert-green{background:var(--green-bg);border:0.5px solid #C0DD97}
+.bc{font-size:12px;color:var(--tx2);margin-bottom:14px;display:flex;align-items:center;gap:5px}
+.bc a{color:var(--blue);cursor:pointer}.bc a:hover{text-decoration:underline}
+.search-inp{border:0.5px solid var(--bd2);border-radius:var(--rs);padding:6px 10px;font-size:12px;background:var(--surface);color:var(--tx);height:31px;font-family:var(--font);flex:1;min-width:160px}
+.search-inp:focus{outline:none;border-color:var(--blue)}
+.delta{display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:500;margin-left:5px;padding:1px 5px;border-radius:3px}
+.d-up{background:var(--green-bg);color:var(--green)}.d-dn{background:var(--red-bg);color:var(--red)}
+.av-sm{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--blue-bg);color:#0C447C;font-size:9px;font-weight:500;flex-shrink:0}
+.kpi-card{border:0.5px solid var(--bd);border-radius:var(--rs);padding:14px 16px}
+.kpi-gauge{height:5px;background:var(--s2);border-radius:3px;overflow:hidden;margin-top:8px}
+.kpi-gauge-fg{height:100%;border-radius:3px}
+.sched-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:0.5px solid var(--bd);gap:10px}
+.sched-row:last-child{border-bottom:none}
+.due-soon{color:var(--red);font-size:11px;font-weight:500}.due-mid{color:var(--amber);font-size:11px;font-weight:500}.due-ok{color:var(--green);font-size:11px;font-weight:500}
+.hint-box{background:var(--s2);border-radius:var(--rs);padding:10px 14px;font-size:12px;color:var(--tx2);margin-bottom:14px;line-height:1.6}
+.today-row td{background:var(--blue-bg)!important}
+.today-tag{display:inline-flex;align-items:center;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:500;background:var(--blue);color:#fff;margin-left:6px}
+.new-tag{background:var(--blue-bg);color:#0C447C;border:0.5px solid #85B7EB;border-radius:3px;font-size:10px;font-weight:500;padding:1px 5px;margin-left:4px}
+.sw{text-align:center;padding:32px 20px}
+.si{width:52px;height:52px;border-radius:50%;background:var(--green-bg);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.si svg{width:26px;height:26px;stroke:var(--green);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.drop-zone{border:0.5px dashed var(--bd2);border-radius:var(--r);padding:32px 20px;text-align:center;cursor:pointer}
+.drop-zone:hover{background:var(--s2)}
+.login-bg{background:var(--sb);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px 20px}
+.login-card{background:var(--surface);border-radius:var(--r);border:0.5px solid var(--bd);padding:36px 32px;width:100%;max-width:380px}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:36px}
+.pw-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--tx2);padding:0}
+.pw-toggle svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.err-msg{display:none;background:var(--red-bg);border:0.5px solid #F09595;color:var(--red);border-radius:var(--rs);padding:9px 12px;font-size:12px;margin-bottom:14px}
+</style></head><body>
+<div id="page-login">
+<div class="login-bg">
+<div class="login-card">
+<div id="lf-form">
+<div style="text-align:center;margin-bottom:28px">
+<div style="width:52px;height:52px;background:var(--sb);border-radius:var(--rs);display:flex;align-items:center;justify-content:center;margin:0 auto 12px"><svg style="width:26px;height:26px;stroke:#4db8e8;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+<div style="font-size:18px;font-weight:500">MMWO System</div>
+<div style="font-size:12px;color:var(--tx2);margin-top:4px">Mill Maintenance Work Order</div>
+</div>
+<div class="err-msg" id="lf-err"></div>
+<div class="field"><label>Select Mill</label>
+<select id="lf-mill"><option value="">— Select Mill —</option><option>AGRO MUARA RUPIT MILL</option><option>BUKIT MARAJA MILL</option><option>BUNGA TANJUNG MILL</option><option>DENDY MARKER MILL</option><option>MUKO MUKO MILL</option><option>PARLABIAN MILL</option><option>UMBUL MAS MILL</option></select></div>
+<div class="field"><label>Username</label><input type="text" id="lf-user" placeholder="Masukkan username"></div>
+<div class="field"><label>Password</label><div class="pw-wrap"><input type="password" id="lf-pass" placeholder="Masukkan password">
+<button class="pw-toggle" onclick="togglePw()" type="button"><svg id="eye-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+<button class="btn btn-p" style="width:100%;justify-content:center;margin-top:4px" onclick="doLogin()">Login</button>
+<div style="border-top:0.5px solid var(--bd);margin-top:20px;padding-top:14px;text-align:center;font-size:11px;color:var(--tx3)">© 2026 MMWO System · Palm Oil Mill Management</div>
+</div></div></div></div>
+
+<div id="page-app" style="display:none">
+<div class="app">
+<div class="sidebar">
+<div class="sb-logo">MMWO System</div>
+<nav class="sb-nav">
+<div class="ni" data-view="dashboard" onclick="nav('dashboard')"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Dashboard</span></div>
+<div class="ni" data-view="workorders" onclick="nav('workorders')"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/><path d="M9 12h6M9 16h4"/></svg><span>Work Orders</span></div>
+<div class="ni" data-view="maint-weekly" onclick="nav('maint-weekly')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Maintenance Weekly</span></div>
+<div class="ni" data-view="proc-weekly" onclick="nav('proc-weekly')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Processing Weekly</span></div>
+<div class="ni" data-view="civil-weekly" onclick="nav('civil-weekly')"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21V13h6v8"/></svg><span>Civil Weekly</span></div>
+<div class="ni" data-view="office-weekly" onclick="nav('office-weekly')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Office Weekly</span></div>
+<div class="ni" data-view="monthly" onclick="nav('monthly')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg><span>Monthly Plan</span></div>
+<div class="ni" data-view="mon-maint" onclick="nav('mon-maint')"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Monitoring Maintenance</span></div>
+<div class="ni" data-view="mon-proc" onclick="nav('mon-proc')"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Monitoring Processing</span></div>
+<div class="ni" data-view="mon-office" onclick="nav('mon-office')"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Monitoring Office</span></div>
+<div class="ni" data-view="analytics" onclick="nav('analytics')"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Analytics &amp; KPI</span></div>
+<div class="ni" data-view="masterdata" onclick="nav('masterdata')"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg><span>Master Data</span></div>
+</nav></div>
+
+<div class="main">
+<div class="topbar">
+<div><div class="tb-title" id="tb-title">Dashboard</div><div class="tb-mill" id="tb-mill">— Bunga Tanjung Mill</div></div>
+<div class="tb-r"><div style="font-size:11px;color:var(--tx2)">Jumat, 29 Mei 2026</div><div class="avatar" id="tb-av" title="Logout" onclick="doLogout()">MAP</div></div>
+</div>
+<div class="content" id="main-content">
+<!-- DASHBOARD -->
+<div id="v-dashboard" class="view active">
+<div class="metrics">
+<div class="sm"><div class="sm-lbl">Total WO Aktif</div><div class="sm-val c-blue">47</div><div class="sm-sub">Mei 2026</div></div>
+<div class="sm"><div class="sm-lbl">WO Open</div><div class="sm-val c-amber">31</div><div class="sm-sub">Belum dikerjakan</div></div>
+<div class="sm"><div class="sm-lbl">WO Selesai</div><div class="sm-val c-green">16</div><div class="sm-sub">Bulan ini</div></div>
+<div class="sm"><div class="sm-lbl">Priority P1/P2</div><div class="sm-val c-red">4</div><div class="sm-sub">Perlu tindakan segera</div></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+<div class="card"><div class="card-hd"><div class="card-title">WO Terbaru</div><span style="font-size:11px;color:var(--blue);cursor:pointer" onclick="nav('workorders')">Lihat semua →</span></div><div id="d-wo-list"></div></div>
+<div class="card"><div class="card-hd"><div class="card-title">Jadwal Jatuh Tempo</div><span style="font-size:11px;color:var(--blue);cursor:pointer" onclick="nav('monthly')">Lihat semua →</span></div><div id="d-sched-list"></div></div>
+</div>
+<div class="card"><div class="card-hd"><div class="card-title">WO per Station – Mei 2026</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:var(--blue)"></div>Open</div><div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Selesai</div></div>
+<div style="position:relative;height:180px"><canvas id="dashBar" aria-label="WO per station"></canvas></div></div>
+</div>
+
+<!-- WORK ORDERS -->
+<div id="v-workorders" class="view">
+<div id="wo-lv">
+<div class="card"><div class="card-hd"><div class="card-title">Work Orders</div><button class="btn btn-p" onclick="nav('create-wo')">+ Create</button></div>
+<div class="frow">
+<div class="fg"><label>Station</label><select id="wo-f-st" style="width:130px"><option value="">All Stations</option><option>Pressing</option><option>Threshing</option><option>Steam Plant</option><option>CPO Washing Plant</option><option>Office</option></select></div>
+<div class="fg"><label>Status</label><select id="wo-f-sv" style="width:110px"><option value="">All / Open</option><option value="OPEN">Open</option><option value="IN PROGRESS">In Progress</option><option value="CLOSED">Closed</option></select></div>
+<div class="fg"><label>Priority</label><select id="wo-f-pr" style="width:80px"><option value="">Semua</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select></div>
+<button class="btn btn-s" style="height:31px;padding:4px 12px;font-size:12px" onclick="filterWO()">Filter</button>
+<button class="btn btn-s" style="height:31px;padding:4px 12px;font-size:12px" onclick="resetWOF()">Reset</button>
+</div>
+<div class="tbl-info" id="wo-info"></div>
+<table><thead><tr><th style="width:130px">WO No</th><th style="width:100px">Station</th><th>Deskripsi</th><th style="width:50px">Pri.</th><th style="width:88px">Plan Type</th><th style="width:80px">Status</th></tr></thead>
+<tbody id="wo-tbody"></tbody></table></div>
+</div>
+<div id="wo-dv" style="display:none">
+<button class="btn btn-s" style="margin-bottom:14px;font-size:12px" onclick="backWO()">← Kembali ke Work Orders</button>
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+<div><div style="font-size:17px;font-weight:500" id="d-num"></div><div style="display:flex;gap:6px;margin-top:6px"><span class="bdg" id="d-sb"></span><span class="bdg" id="d-pb"></span></div></div>
+<div style="font-size:11px;color:var(--tx2)" id="d-cre"></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;padding:16px 0;border-top:0.5px solid var(--bd);border-bottom:0.5px solid var(--bd);margin-bottom:16px">
+<div><div style="font-size:11px;color:var(--tx2);margin-bottom:3px">Mill / Station</div><div style="font-size:13px" id="d-ms"></div></div>
+<div><div style="font-size:11px;color:var(--tx2);margin-bottom:3px">Equipment</div><div style="font-size:13px" id="d-eq"></div></div>
+<div><div style="font-size:11px;color:var(--tx2);margin-bottom:3px">Kategori / Tipe</div><div style="font-size:13px" id="d-ct"></div></div>
+<div><div style="font-size:11px;color:var(--tx2);margin-bottom:3px">Priority</div><div id="d-pr"></div></div>
+<div><div style="font-size:11px;color:var(--tx2);margin-bottom:3px">Pelapor</div><div style="font-size:13px" id="d-rep"></div></div>
+<div><div style="font-size:11px;color:var(--tx2);margin-bottom:3px">Assignee</div><div style="font-size:13px" id="d-ass"></div></div>
+</div>
+<div style="font-size:12px;font-weight:500;color:var(--tx2);margin-bottom:8px">Deskripsi</div>
+<div style="background:var(--s2);border-radius:var(--rs);padding:12px 14px;font-size:13px;line-height:1.6;margin-bottom:16px" id="d-desc"></div>
+<div style="font-size:12px;font-weight:500;color:var(--tx2);margin-bottom:8px">Assigned Mechanics / PICs</div>
+<div style="border:0.5px solid var(--bd);border-radius:var(--rs);padding:10px 12px;font-size:12px;color:var(--tx2);margin-bottom:14px">No mechanics assigned yet.</div>
+<div style="font-size:12px;font-weight:500;color:var(--tx2);margin-bottom:8px">Spareparts / Materials Used</div>
+<div style="border:0.5px solid var(--bd);border-radius:var(--rs);padding:10px 12px;font-size:12px;color:var(--tx2);margin-bottom:14px">No materials recorded.</div>
+<div style="font-size:12px;font-weight:500;color:var(--tx2);margin-bottom:8px">Attachments</div>
+<div style="border:0.5px solid var(--bd);border-radius:var(--rs);padding:10px 12px;font-size:12px;color:var(--tx2)">No attachments.</div>
+<div style="display:flex;gap:8px;margin-top:18px;padding-top:14px;border-top:0.5px solid var(--bd)">
+<button class="btn btn-p">Assign Mekanik</button>
+<button class="btn btn-s">Tambah Material</button>
+<button class="btn btn-s" onclick="nav('upload-foto')">Upload Foto</button>
+<button class="btn btn-d">Tutup WO</button>
+</div></div></div>
+</div>
+
+<!-- CREATE WO -->
+<div id="v-create-wo" class="view">
+<div class="bc"><a onclick="nav('workorders')">Work Orders</a><span>›</span>Buat Baru</div>
+<div id="cwo-f">
+<div class="card"><div style="font-size:11px;font-weight:500;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em;padding-bottom:10px;border-bottom:0.5px solid var(--bd);margin-bottom:14px">Lokasi</div>
+<div class="grid2">
+<div class="field"><label>Mill</label><select disabled><option>BUNGA TANJUNG MILL</option></select></div>
+<div class="field"><label>Station <span class="req">*</span></label><select id="cwo-st" onchange="updEQ()"><option value="">— Pilih Station —</option><option>Pressing</option><option>Threshing</option><option>Steam Plant</option><option>CPO Washing Plant</option><option>Boiler</option><option>Clarification</option><option>Kernel</option><option>Office</option></select></div>
+</div></div>
+<div class="card"><div style="font-size:11px;font-weight:500;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em;padding-bottom:10px;border-bottom:0.5px solid var(--bd);margin-bottom:14px">Equipment</div>
+<div class="grid2">
+<div class="field"><label>Nama Equipment <span class="req">*</span></label><select id="cwo-eq"><option value="">— Pilih Station dulu —</option></select></div>
+<div class="field"><label>Kode Equipment</label><input type="text" placeholder="cth. EQ-3-5948-57"></div>
+</div></div>
+<div class="card"><div style="font-size:11px;font-weight:500;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em;padding-bottom:10px;border-bottom:0.5px solid var(--bd);margin-bottom:14px">Detail Work Order</div>
+<div class="grid2" style="margin-bottom:14px">
+<div class="field"><label>Kategori <span class="req">*</span></label><select id="cwo-cat"><option value="">— Pilih —</option><option>Mechanical</option><option>Electrical</option><option>Civil</option><option>Office</option></select></div>
+<div class="field"><label>Tipe <span class="req">*</span></label><select id="cwo-type"><option value="">— Pilih —</option><option>Improvement</option><option>Inspection</option><option>Replacement</option><option>Repair</option><option>PM</option><option>Safety</option><option>Routine</option></select></div>
+</div>
+<div class="field"><label>Priority <span class="req">*</span></label>
+<div class="pri-row" id="cwo-pri"><div class="pb" onclick="setPri('P1',this)">P1 — Kritis</div><div class="pb" onclick="setPri('P2',this)">P2 — Tinggi</div><div class="pb" onclick="setPri('P3',this)">P3 — Sedang</div><div class="pb sp4" onclick="setPri('P4',this)">P4 — Rendah</div></div></div>
+<div class="field" style="margin-top:14px"><label>Deskripsi <span class="req">*</span></label><textarea id="cwo-desc" placeholder="Jelaskan masalah atau pekerjaan..."></textarea></div></div>
+<div class="card"><div style="font-size:11px;font-weight:500;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em;padding-bottom:10px;border-bottom:0.5px solid var(--bd);margin-bottom:14px">Penugasan</div>
+<div class="grid2">
+<div class="field"><label>Pelapor</label><input type="text" id="cwo-rep" value="MUHAMMAD ALI PASARIBU"></div>
+<div class="field"><label>Assignee</label><select><option>— Unassigned —</option><option>AGUS PRAYITNO</option><option>BUDI SANTOSO</option><option>HENDRA WIJAYA</option><option>RIZKI RAMADHAN</option><option>SIHOMBING</option></select></div>
+</div></div>
+<div class="card"><div style="font-size:11px;font-weight:500;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em;padding-bottom:10px;border-bottom:0.5px solid var(--bd);margin-bottom:14px">Lampiran</div>
+<div class="drop-zone" onclick="document.getElementById('cwo-file').click()">
+<div style="font-size:24px;margin-bottom:6px">📎</div>
+<div style="font-size:13px;font-weight:500;margin-bottom:4px">Tap untuk lampirkan foto kerusakan</div>
+<div style="font-size:11px;color:var(--tx2)">JPG, PNG, PDF · Maks. 10MB</div>
+</div>
+<input type="file" id="cwo-file" style="display:none" multiple accept="image/*,.pdf" onchange="showCWOFile(this)">
+<div id="cwo-fn" style="font-size:11px;color:var(--tx2);margin-top:6px"></div></div>
+<div style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:24px">
+<button class="btn btn-s" onclick="nav('workorders')">Batal</button>
+<button class="btn btn-p" onclick="submitCWO()">Buat Work Order</button>
+</div></div>
+<div id="cwo-ok" style="display:none"><div class="card"><div class="sw">
+<div class="si"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+<div style="font-size:20px;font-weight:500;margin-bottom:6px" id="cwo-num"></div>
+<div style="font-size:13px;color:var(--tx2);margin-bottom:6px">Work Order berhasil dibuat!</div>
+<div style="display:inline-flex;align-items:center;gap:6px;background:var(--green-bg);border-radius:var(--rs);padding:7px 14px;font-size:12px;color:var(--green);margin:14px 0 22px">📲 Notifikasi WhatsApp telah dikirim</div>
+<div style="background:var(--s2);border-radius:var(--rs);padding:12px 14px;text-align:left;margin-bottom:20px;font-size:12px" id="cwo-prev"></div>
+<div style="display:flex;gap:10px;justify-content:center">
+<button class="btn btn-s" onclick="resetCWO()">+ Buat WO Lain</button>
+<button class="btn btn-p" onclick="nav('workorders')">Lihat Semua WO →</button>
+</div></div></div></div>
+</div>
+
+<!-- UPLOAD FOTO -->
+<div id="v-upload-foto" class="view">
+<div class="bc"><a onclick="nav('workorders')">Work Orders</a><span>›</span>WO-20260529-0313<span>›</span>Upload Foto</div>
+<div class="card" style="margin-bottom:14px">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--s2);border-radius:var(--rs)">
+<div><div style="font-size:13px;font-weight:500">WO-20260529-0313</div><div style="font-size:11px;color:var(--tx2);margin-top:2px">Threshing · Bottom Fruits Conveyor · M. Ali Pasaribu</div></div>
+<div style="display:flex;gap:6px"><span class="bdg b-open">OPEN</span><span class="bdg b-warn">P3</span></div>
+</div></div>
+<div id="uf-fa">
+<div class="card">
+<div style="font-size:12px;font-weight:500;color:var(--tx2);margin-bottom:14px">Lampirkan foto kerusakan</div>
+<div class="drop-zone" id="dz" onclick="document.getElementById('uf-file').click()" ondragover="event.preventDefault();this.style.background='var(--s2)'" ondragleave="this.style.background=''" ondrop="ufDrop(event)">
+<div style="font-size:32px;margin-bottom:8px">📷</div>
+<div style="font-size:13px;font-weight:500;margin-bottom:4px">Drag & drop foto di sini</div>
+<div style="font-size:12px;color:var(--tx2);margin-bottom:14px">atau pilih dari galeri / kamera</div>
+<button class="btn btn-p" style="font-size:12px" onclick="event.stopPropagation();document.getElementById('uf-file').click()">Pilih File</button>
+<div style="font-size:11px;color:var(--tx2);margin-top:10px">JPG, PNG, HEIC, PDF · Maks. 10MB</div>
+</div>
+<input type="file" id="uf-file" multiple accept="image/*,.pdf" style="display:none" onchange="ufFiles(this.files)">
+<div id="uf-pa" style="display:none;margin-top:14px">
+<div style="font-size:12px;font-weight:500;color:var(--tx2);margin-bottom:10px" id="uf-cnt"></div>
+<div id="uf-pg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div>
+</div>
+<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;padding-top:14px;border-top:0.5px solid var(--bd)">
+<button class="btn btn-s" onclick="nav('workorders')">Batal</button>
+<button class="btn btn-p" id="uf-btn" onclick="submitUF()" disabled style="opacity:.5;cursor:not-allowed">Simpan Lampiran</button>
+</div></div></div>
+<div id="uf-ok" style="display:none"><div class="card"><div class="sw">
+<div class="si"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+<div style="font-size:16px;font-weight:500;margin-bottom:6px">Foto berhasil dilampirkan!</div>
+<div style="font-size:13px;color:var(--tx2);margin-bottom:20px" id="uf-sub"></div>
+<div style="display:flex;gap:10px;justify-content:center">
+<button class="btn btn-s" onclick="resetUF()">+ Tambah Foto Lagi</button>
+<button class="btn btn-p" onclick="nav('workorders')">Kembali ke WO →</button>
+</div></div></div></div>
+</div>
+
+<!-- MAINT WEEKLY -->
+<div id="v-maint-weekly" class="view">
+<div class="card">
+<div class="card-hd">
+<div class="card-title">Maintenance Weekly Plan</div>
+<div style="display:flex;align-items:center;gap:10px">
+<button class="btn btn-s" style="width:28px;height:28px;padding:0;justify-content:center" onclick="chgWeek(-1)">‹</button>
+<div style="font-size:13px;font-weight:500;min-width:200px;text-align:center" id="mw-lbl"></div>
+<button class="btn btn-s" style="width:28px;height:28px;padding:0;justify-content:center" onclick="chgWeek(1)">›</button>
+<button class="btn btn-p" style="font-size:12px">+ Plan WO</button>
+</div></div>
+<div class="frow">
+<div class="fg"><label>Hari</label><select id="mw-day" onchange="renderMW()" style="width:110px"><option value="">All Days</option><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option></select></div>
+<div class="fg"><label>Station</label><select id="mw-st" onchange="renderMW()" style="width:130px"><option value="">All Stations</option><option>Pressing</option><option>Threshing</option><option>Steam Plant</option><option>CPO Washing Plant</option><option>Boiler</option></select></div>
+</div>
+<div class="metrics" id="mw-met"></div>
+<table><thead><tr><th style="width:70px">Hari</th><th style="width:124px">WO No</th><th style="width:100px">Station</th><th>Deskripsi</th><th style="width:110px">Planner</th><th style="width:110px">PIC</th><th style="width:80px">Status</th></tr></thead>
+<tbody id="mw-tbody"></tbody></table>
+<div style="margin-top:14px">
+<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tx2);margin-bottom:4px"><span>Progress minggu ini</span><span id="mw-pct"></span></div>
+<div style="height:5px;background:var(--s2);border-radius:3px;overflow:hidden"><div id="mw-bar" style="height:100%;border-radius:3px;background:var(--blue)"></div></div>
+</div></div></div>
+
+<!-- PROC WEEKLY / CIVIL WEEKLY / OFFICE WEEKLY (placeholder) -->
+<div id="v-proc-weekly" class="view"><div class="card"><div style="padding:40px;text-align:center;color:var(--tx2)">Processing Weekly Plan – Coming Soon</div></div></div>
+<div id="v-civil-weekly" class="view"><div class="card"><div style="padding:40px;text-align:center;color:var(--tx2)">Civil Weekly Plan – Coming Soon</div></div></div>
+<div id="v-office-weekly" class="view"><div class="card"><div style="padding:40px;text-align:center;color:var(--tx2)">Office Weekly Plan – Coming Soon</div></div></div>
+
+<!-- MONTHLY PLAN -->
+<div id="v-monthly" class="view">
+<div class="card">
+<div class="card-hd">
+<div><div class="card-title">Monthly Plan</div><div class="card-sub">Persiapan material untuk Work Order bulan ini</div></div>
+<div style="display:flex;align-items:center;gap:10px">
+<button class="btn btn-s" style="width:28px;height:28px;padding:0;justify-content:center" onclick="chgMonth(-1)">‹</button>
+<div style="font-size:13px;font-weight:500;min-width:110px;text-align:center" id="mp-lbl">Mei 2026</div>
+<button class="btn btn-s" style="width:28px;height:28px;padding:0;justify-content:center" onclick="chgMonth(1)">›</button>
+</div></div>
+<div class="metrics">
+<div class="sm"><div class="sm-lbl">Total WO Plan</div><div class="sm-val c-blue">8</div><div class="sm-sub">bulan ini</div></div>
+<div class="sm"><div class="sm-lbl">Material Ready</div><div class="sm-val c-green" id="mp-r">3</div><div class="sm-sub">siap dikerjakan</div></div>
+<div class="sm"><div class="sm-lbl">Partial / Menunggu</div><div class="sm-val c-amber" id="mp-p">3</div><div class="sm-sub">sebagian siap</div></div>
+<div class="sm"><div class="sm-lbl">Belum Ready</div><div class="sm-val c-red" id="mp-n">2</div><div class="sm-sub">material belum ada</div></div>
+</div>
+<div style="margin-bottom:14px">
+<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tx2);margin-bottom:4px"><span>Kesiapan material</span><span id="mp-pct">38%</span></div>
+<div style="height:5px;background:var(--s2);border-radius:3px;overflow:hidden"><div id="mp-bar" style="height:100%;border-radius:3px;background:var(--blue);width:38%"></div></div>
+</div>
+<div class="tab-row"><div class="tab on" id="mp-ta" onclick="mpTab('a')">Material Preparation (Aktif)</div><div class="tab" id="mp-th" onclick="mpTab('h')">Historical (Selesai)</div></div>
+<div id="mp-va">
+<table><thead><tr><th style="width:120px">WO No</th><th style="width:90px">Station</th><th>Deskripsi</th><th style="width:100px">Status Material</th><th style="width:72px">Status WO</th><th style="width:78px">Aksi</th></tr></thead>
+<tbody id="mp-tbody"></tbody></table></div>
+<div id="mp-vh" style="display:none"><div id="mp-hist"></div></div>
+</div></div>
+
+<!-- MON MAINT -->
+<div id="v-mon-maint" class="view">
+<div class="card">
+<div class="metrics">
+<div class="sm"><div class="sm-lbl">Total WO</div><div class="sm-val c-blue">213 <span class="delta d-up">+12%</span></div><div class="sm-sub">Jan – Mei 2026</div></div>
+<div class="sm"><div class="sm-lbl">Selesai</div><div class="sm-val c-green">164 <span class="delta d-up">+8%</span></div><div class="sm-sub">77% completion rate</div></div>
+<div class="sm"><div class="sm-lbl">Rata-rata selesai</div><div class="sm-val c-amber">2.4 <span style="font-size:14px;font-weight:400">hari</span></div><div class="sm-sub">per work order</div></div>
+<div class="sm"><div class="sm-lbl">Overdue</div><div class="sm-val c-red">9 <span class="delta d-dn">+3</span></div><div class="sm-sub">vs bulan lalu</div></div>
+</div></div>
+<div style="display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px">
+<div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">Tren WO per bulan</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:var(--blue)"></div>WO Masuk</div><div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Selesai</div><div class="leg-item"><div class="leg-dot" style="background:#E24B4A;width:10px;height:3px;border-radius:0"></div>Overdue</div></div>
+<div style="position:relative;height:200px"><canvas id="mm-trend" aria-label="Tren WO maintenance"></canvas></div></div>
+<div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">WO per kategori</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:#378ADD"></div>Mechanical</div><div class="leg-item"><div class="leg-dot" style="background:#639922"></div>Civil</div><div class="leg-item"><div class="leg-dot" style="background:#EF9F27"></div>Office</div></div>
+<div style="position:relative;height:200px"><canvas id="mm-cat" aria-label="WO per kategori"></canvas></div></div>
+</div>
+<div class="card"><div class="card-hd"><div class="card-title">Rekapitulasi per Station – Mei 2026</div></div>
+<div style="position:relative;height:180px;margin-bottom:14px"><canvas id="mm-bar" aria-label="WO per station maintenance"></canvas></div>
+<table><thead><tr><th style="width:130px">Station</th><th style="width:64px">Total</th><th style="width:64px">Selesai</th><th style="width:60px">Open</th><th style="width:60px">Overdue</th><th>Completion</th></tr></thead><tbody id="mm-st-tb"></tbody></table>
+</div></div>
+
+<!-- MON PROC -->
+<div id="v-mon-proc" class="view">
+<div class="card"><div class="metrics">
+<div class="sm"><div class="sm-lbl">Total WO Processing</div><div class="sm-val c-blue">147 <span class="delta d-up">+9%</span></div><div class="sm-sub">Jan – Mei 2026</div></div>
+<div class="sm"><div class="sm-lbl">Selesai</div><div class="sm-val c-green">118 <span class="delta d-up">+11%</span></div><div class="sm-sub">80% completion rate</div></div>
+<div class="sm"><div class="sm-lbl">Avg. penyelesaian</div><div class="sm-val c-amber">1.8 <span style="font-size:14px;font-weight:400">hari</span></div><div class="sm-sub">per WO</div></div>
+<div class="sm"><div class="sm-lbl">Overdue</div><div class="sm-val c-red">6 <span class="delta d-up">-2</span></div><div class="sm-sub">vs bulan lalu</div></div>
+</div></div>
+<div class="card"><div class="card-hd"><div class="card-title">Performa Produksi – Mei 2026</div></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+<div style="background:var(--s2);border-radius:var(--rs);padding:12px 14px"><div style="font-size:11px;color:var(--tx2);margin-bottom:4px">Throughput FFB</div><div style="font-size:20px;font-weight:500;color:var(--blue)">28.4 <span style="font-size:13px;font-weight:400">ton/jam</span></div><div style="font-size:11px;color:var(--tx2);margin-top:3px">Target: 30 ton/jam</div><div style="height:4px;background:var(--surface);border-radius:2px;margin-top:8px;overflow:hidden"><div style="height:100%;width:95%;background:var(--blue);border-radius:2px"></div></div></div>
+<div style="background:var(--s2);border-radius:var(--rs);padding:12px 14px"><div style="font-size:11px;color:var(--tx2);margin-bottom:4px">OER (Oil Extraction Rate)</div><div style="font-size:20px;font-weight:500;color:var(--green)">22.6<span style="font-size:13px;font-weight:400">%</span></div><div style="font-size:11px;color:var(--tx2);margin-top:3px">Target: 22% ✓</div><div style="height:4px;background:var(--surface);border-radius:2px;margin-top:8px;overflow:hidden"><div style="height:100%;width:100%;background:var(--green);border-radius:2px"></div></div></div>
+<div style="background:var(--s2);border-radius:var(--rs);padding:12px 14px"><div style="font-size:11px;color:var(--tx2);margin-bottom:4px">Downtime mesin</div><div style="font-size:20px;font-weight:500;color:var(--red)">14.2 <span style="font-size:13px;font-weight:400">jam</span></div><div style="font-size:11px;color:var(--tx2);margin-top:3px">Target: &lt;10 jam !</div><div style="height:4px;background:var(--surface);border-radius:2px;margin-top:8px;overflow:hidden"><div style="height:100%;width:70%;background:#E24B4A;border-radius:2px"></div></div></div>
+</div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+<div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">Tren WO Processing</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:var(--blue)"></div>Masuk</div><div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Selesai</div></div>
+<div style="position:relative;height:180px"><canvas id="mp-trend" aria-label="Tren WO processing"></canvas></div></div>
+<div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">WO per Station</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:#378ADD"></div>Open</div><div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Selesai</div></div>
+<div style="position:relative;height:180px"><canvas id="mp-st" aria-label="WO per station processing"></canvas></div></div>
+</div></div>
+
+<!-- MON OFFICE -->
+<div id="v-mon-office" class="view">
+<div class="card"><div class="metrics">
+<div class="sm"><div class="sm-lbl">Total WO Office</div><div class="sm-val c-blue">84 <span class="delta d-up">+6%</span></div><div class="sm-sub">Jan – Mei 2026</div></div>
+<div class="sm"><div class="sm-lbl">Selesai</div><div class="sm-val c-green">71 <span class="delta d-up">+5%</span></div><div class="sm-sub">85% completion rate</div></div>
+<div class="sm"><div class="sm-lbl">WO Auto-generated</div><div class="sm-val c-amber">61</div><div class="sm-sub">73% dari total</div></div>
+<div class="sm"><div class="sm-lbl">Jatuh tempo minggu ini</div><div class="sm-val c-red">4</div><div class="sm-sub">Perlu segera dikerjakan</div></div>
+</div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+<div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">Tren WO Office</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:var(--blue)"></div>Masuk</div><div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Selesai</div></div>
+<div style="position:relative;height:180px"><canvas id="mo-trend" aria-label="Tren WO office"></canvas></div></div>
+<div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">WO per Tipe</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:#378ADD"></div>Rutin</div><div class="leg-item"><div class="leg-dot" style="background:#639922"></div>Fasilitas</div><div class="leg-item"><div class="leg-dot" style="background:#EF9F27"></div>Administrasi</div></div>
+<div style="position:relative;height:180px"><canvas id="mo-type" aria-label="WO office per tipe"></canvas></div></div>
+</div>
+<div class="card"><div class="card-hd"><div class="card-title">Jadwal Rutin – Jatuh Tempo Terdekat</div></div><div id="mo-sched"></div></div>
+</div>
+
+<!-- ANALYTICS -->
+<div id="v-analytics" class="view">
+<div class="card"><div class="metrics">
+<div class="sm"><div class="sm-lbl">Total WO</div><div class="sm-val c-blue">444 <span class="delta d-up">+10%</span></div><div class="sm-sub">Jan – Mei 2026</div></div>
+<div class="sm"><div class="sm-lbl">Completion Rate</div><div class="sm-val c-green">80%</div><div class="sm-sub">Target: 85%</div></div>
+<div class="sm"><div class="sm-lbl">MTTR</div><div class="sm-val c-amber">2.1 <span style="font-size:14px;font-weight:400">hari</span></div><div class="sm-sub">Mean Time to Repair</div></div>
+<div class="sm"><div class="sm-lbl">Machine Availability</div><div class="sm-val c-green">96.7%</div><div class="sm-sub">Target: 95%</div></div>
+</div></div>
+<div class="card"><div class="card-hd"><div class="card-title">KPI Scorecard – Mei 2026</div></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px" id="kpi-grid"></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+<div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">Tren Completion Rate</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:var(--blue)"></div>Actual</div><div class="leg-item"><div class="leg-dot" style="background:#E24B4A;width:16px;height:3px;border-radius:0"></div>Target 85%</div></div>
+<div style="position:relative;height:180px"><canvas id="an-cr" aria-label="Tren completion rate"></canvas></div></div>
+<div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">Tren Downtime</div></div>
+<div class="legend"><div class="leg-item"><div class="leg-dot" style="background:#E24B4A"></div>Downtime (jam)</div><div class="leg-item"><div class="leg-dot" style="background:var(--amber);width:16px;height:3px;border-radius:0"></div>Target ≤10</div></div>
+<div style="position:relative;height:180px"><canvas id="an-dt" aria-label="Tren downtime"></canvas></div></div>
+</div>
+<div class="card"><div class="card-hd"><div class="card-title">Scorecard Mekanik – Mei 2026</div></div>
+<table><thead><tr><th style="width:30px">#</th><th style="width:160px">Mekanik</th><th style="width:72px">Assigned</th><th style="width:64px">Selesai</th><th style="width:72px">Avg. hari</th><th style="width:80px">Completion</th><th>Rating</th></tr></thead><tbody id="an-mech"></tbody></table></div>
+<div class="card"><div class="card-hd"><div class="card-title">Rekomendasi tindakan</div></div><div id="an-alerts"></div></div>
+</div>
+
+<!-- MASTER DATA -->
+<div id="v-masterdata" class="view">
+<div class="card">
+<div class="tab-row">
+<div class="tab on" id="md-teq" onclick="mdTab('eq')">Equipment</div>
+<div class="tab" id="md-tme" onclick="mdTab('me')">Mekanik / PIC</div>
+<div class="tab" id="md-tst" onclick="mdTab('st')">Stations</div>
+<div class="tab" id="md-tsc" onclick="mdTab('sc')">Jadwal PM</div>
+</div>
+<div id="md-veq">
+<div class="card-hd"><div><div class="card-title">Daftar Equipment</div></div><button class="btn btn-p" style="font-size:12px">+ Tambah Equipment</button></div>
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+<input class="search-inp" id="md-eq-q" placeholder="Cari nama atau kode..." oninput="renderMDEq()">
+<div class="fg"><select id="md-eq-st" onchange="renderMDEq()" style="width:130px"><option value="">Semua Station</option><option>Threshing</option><option>Pressing</option><option>Steam Plant</option><option>CPO Washing Plant</option><option>Boiler</option><option>Clarification</option><option>Kernel</option><option>Office</option></select></div>
+</div>
+<div class="tbl-info" id="md-eq-info"></div>
+<table><thead><tr><th style="width:110px">Kode</th><th>Nama Equipment</th><th style="width:110px">Station</th><th style="width:84px">Kategori</th><th style="width:70px">Status</th><th style="width:90px">Aksi</th></tr></thead><tbody id="md-eq-tb"></tbody></table>
+</div>
+<div id="md-vme" style="display:none">
+<div class="card-hd"><div class="card-title">Mekanik & PIC</div><button class="btn btn-p" style="font-size:12px">+ Tambah Mekanik</button></div>
+<table><thead><tr><th style="width:44px"></th><th>Nama</th><th style="width:110px">Jabatan</th><th style="width:110px">Spesialisasi</th><th style="width:64px">WO Aktif</th><th style="width:70px">Status</th><th style="width:80px">Aksi</th></tr></thead><tbody id="md-me-tb"></tbody></table>
+</div>
+<div id="md-vst" style="display:none">
+<div class="card-hd"><div class="card-title">Stations</div><button class="btn btn-p" style="font-size:12px">+ Tambah Station</button></div>
+<div class="hint-box">Cara tambah equipment massal: pilih Mill → pilih Station → klik "Tambah Equipment Massal" → paste nama equipment (satu per baris) → Save.</div>
+<table><thead><tr><th>Nama Station</th><th style="width:90px">Jenis</th><th style="width:72px">Equipment</th><th style="width:80px">WO Aktif</th><th style="width:70px">Status</th><th style="width:80px">Aksi</th></tr></thead><tbody id="md-st-tb"></tbody></table>
+</div>
+<div id="md-vsc" style="display:none">
+<div class="card-hd"><div class="card-title">Jadwal PM – Processing Plan Schedules</div><button class="btn btn-p" style="font-size:12px">+ Tambah Jadwal</button></div>
+<div id="md-sc-list"></div>
+</div>
+</div></div>
+
+</div></div></div></div>
+<script>
+const WOS=[
+{id:313,wo:'WO-20260529-0313',station:'Threshing',desc:'Bottom Fruits Conveyor chain kendor – perlu di-retension agar tidak slip saat operasi',priority:'P3',status:'OPEN',equipment:'Bottom Fruits Conveyor',eqcode:'EQ-3-5948-60',category:'Mechanical / Repair',reporter:'MUHAMMAD ALI PASARIBU',assignee:'Unassigned',created:'29 Mei 2026, 10:05',isNew:true},
+{id:312,wo:'WO-20260528-0312',station:'Pressing',desc:'Debris conveyor ke bottom cross conveyor – perbaiki chain dan sprocket yang aus',priority:'P4',status:'OPEN',equipment:'Cross Conveyor',eqcode:'EQ-3-5910-12',category:'Mechanical / Inspection',reporter:'BUDI SANTOSO',assignee:'Unassigned',created:'28 Mei 2026, 01:30',isNew:false},
+{id:311,wo:'WO-20260528-0311',station:'Threshing',desc:'Corong overflow brondolan line 2 ke debris conveyor perlu di tambah penahan brondolan agar tidak tumpah',priority:'P4',status:'OPEN',equipment:'Bottom Fruits Conveyor',eqcode:'EQ-3-5948-57',category:'Mechanical / Improvement',reporter:'MUHAMMAD ALI PASARIBU',assignee:'Unassigned',created:'28 Mei 2026, 01:25',isNew:false},
+{id:310,wo:'WO-20260528-0310',station:'Threshing',desc:'Body Empty Bunch Conveyor Inclined sudah mulai aus – perlu diganti sebelum rusak',priority:'P3',status:'OPEN',equipment:'Empty Bunch Conveyor',eqcode:'EQ-3-5948-33',category:'Mechanical / Replacement',reporter:'AGUS PRAYITNO',assignee:'Unassigned',created:'28 Mei 2026, 01:20',isNew:false},
+{id:304,wo:'WO-20260526-0304',station:'Steam Plant',desc:'[AUTO PM] CHEK CONV RECYCLING – Generated by schedule otomatis sistem',priority:'P3',status:'OPEN',equipment:'Recycling Conveyor',eqcode:'EQ-2-3012-01',category:'Mechanical / PM',reporter:'SYSTEM',assignee:'Unassigned',created:'26 Mei 2026, 06:00',isNew:false},
+{id:303,wo:'WO-20260526-0303',station:'Threshing',desc:'[AUTO PM] CHEK EMPTY BUNCH CONV. NO.2 – Generated by schedule',priority:'P3',status:'OPEN',equipment:'Empty Bunch Conv. No.2',eqcode:'EQ-3-5948-34',category:'Mechanical / PM',reporter:'SYSTEM',assignee:'Unassigned',created:'26 Mei 2026, 06:00',isNew:false},
+{id:302,wo:'WO-20260526-0302',station:'Threshing',desc:'[AUTO PM] CHEK EMPTY BUNCH CONV. NO.1 – Generated by schedule',priority:'P3',status:'CLOSED',equipment:'Empty Bunch Conv. No.1',eqcode:'EQ-3-5948-32',category:'Mechanical / PM',reporter:'SYSTEM',assignee:'AGUS PRAYITNO',created:'26 Mei 2026, 06:00',isNew:false},
+{id:301,wo:'WO-20260526-0301',station:'Threshing',desc:'[AUTO PM] CHEK FRUIT ELEVATOR NO.2 – Cek kondisi bucket, rantai, dan bearing',priority:'P3',status:'OPEN',equipment:'Fruit Elevator No.2',eqcode:'EQ-3-5948-22',category:'Mechanical / PM',reporter:'SYSTEM',assignee:'Unassigned',created:'26 Mei 2026, 06:00',isNew:false},
+{id:300,wo:'WO-20260526-0300',station:'Office',desc:'[AUTO OFFICE] Sihombing – Generated automatica oleh jadwal mingguan',priority:'P2',status:'OPEN',equipment:'Office',eqcode:'',category:'Office / Routine',reporter:'SYSTEM',assignee:'Unassigned',created:'26 Mei 2026, 06:00',isNew:false},
+{id:295,wo:'WO-20260526-0295',station:'Office',desc:'[AUTO OFFICE] Testing – Generated automatica oleh jadwal mingguan',priority:'P2',status:'OPEN',equipment:'Office',eqcode:'',category:'Office / Routine',reporter:'SYSTEM',assignee:'Unassigned',created:'26 Mei 2026, 05:50',isNew:false},
+{id:293,wo:'WO-20260526-0293',station:'CPO Washing Plant',desc:'Pasang cover pipa condensor agar tidak bahaya bagi pekerja di area tersebut',priority:'P4',status:'OPEN',equipment:'Condensor Pipe',eqcode:'EQ-5-7701-03',category:'Civil / Safety',reporter:'HENDRA WIJAYA',assignee:'Unassigned',created:'26 Mei 2026, 05:40',isNew:false},
+{id:174,wo:'WO-20260513-0174',station:'Office',desc:'Buat area tunggu pemain bola untuk Desa Bunga Tanjung – fasilitas pendukung masyarakat',priority:'P2',status:'OPEN',equipment:'Area Outdoor',eqcode:'',category:'Civil / Fasilitas',reporter:'HENDRA WIJAYA',assignee:'Unassigned',created:'13 Mei 2026, 09:00',isNew:false},
+{id:173,wo:'WO-20260513-0173',station:'Office',desc:'Buat tiang Gawang lapangan bola Desa Bunga Tanjung – fasilitas pendukung masyarakat',priority:'P2',status:'OPEN',equipment:'Area Outdoor',eqcode:'',category:'Civil / Fasilitas',reporter:'HENDRA WIJAYA',assignee:'Unassigned',created:'13 Mei 2026, 08:55',isNew:false},
+];
+const MWP=[
+{day:'Senin',wo:'WO-20260526-0302',station:'Threshing',desc:'[AUTO PM] Chek Empty Bunch Conv. No.1',planner:'SYSTEM',pic:'AGUS PRAYITNO',status:'CLOSED'},
+{day:'Senin',wo:'WO-20260526-0303',station:'Threshing',desc:'[AUTO PM] Chek Empty Bunch Conv. No.2',planner:'SYSTEM',pic:'AGUS PRAYITNO',status:'CLOSED'},
+{day:'Senin',wo:'WO-20260526-0304',station:'Steam Plant',desc:'[AUTO PM] Chek Conv Recycling',planner:'SYSTEM',pic:'BUDI SANTOSO',status:'OPEN'},
+{day:'Selasa',wo:'WO-20260526-0299',station:'Threshing',desc:'[AUTO PM] Chek Fruit Elevator harian',planner:'SYSTEM',pic:'AGUS PRAYITNO',status:'CLOSED'},
+{day:'Selasa',wo:'WO-20260526-0301',station:'Threshing',desc:'[AUTO PM] Chek Fruit Elevator No.2',planner:'SYSTEM',pic:'RIZKI RAMADHAN',status:'OPEN'},
+{day:'Rabu',wo:'WO-20260527-0305',station:'Pressing',desc:'Pemeriksaan rutin screw press – cek tekanan hydraulic',planner:'BUDI SANTOSO',pic:'BUDI SANTOSO',status:'CLOSED'},
+{day:'Rabu',wo:'WO-20260527-0306',station:'Boiler',desc:'Pemeriksaan safety valve boiler dan tekanan steam',planner:'HENDRA WIJAYA',pic:'HENDRA WIJAYA',status:'CLOSED'},
+{day:'Kamis',wo:'WO-20260528-0310',station:'Threshing',desc:'Body Empty Bunch Conveyor Inclined sudah aus',planner:'AGUS PRAYITNO',pic:'AGUS PRAYITNO',status:'OPEN'},
+{day:'Kamis',wo:'WO-20260528-0311',station:'Threshing',desc:'Corong overflow brondolan line 2',planner:'MUH. ALI PASARIBU',pic:'Unassigned',status:'OPEN'},
+{day:'Kamis',wo:'WO-20260528-0312',station:'Pressing',desc:'Debris conveyor ke bottom cross conveyor',planner:'BUDI SANTOSO',pic:'Unassigned',status:'OPEN'},
+{day:'Jumat',wo:'WO-20260529-0313',station:'Threshing',desc:'Bottom Fruits Conveyor chain kendor',planner:'MUH. ALI PASARIBU',pic:'Unassigned',status:'OPEN',isToday:true},
+{day:'Jumat',wo:'WO-20260529-0314',station:'CPO Washing Plant',desc:'Pengecekan rutin pompa sludge dan seal',planner:'HENDRA WIJAYA',pic:'HENDRA WIJAYA',status:'IN PROGRESS',isToday:true},
+{day:'Sabtu',wo:'WO-20260530-0315',station:'Pressing',desc:'Penggantian v-belt depericarper fan',planner:'BUDI SANTOSO',pic:'RIZKI RAMADHAN',status:'OPEN'},
+{day:'Sabtu',wo:'WO-20260530-0316',station:'Boiler',desc:'Kalibrasi pressure gauge boiler',planner:'HENDRA WIJAYA',pic:'HENDRA WIJAYA',status:'OPEN'},
+];
+const MPI=[
+{wo:'WO-20260528-0310',station:'Threshing',desc:'Body Empty Bunch Conveyor Inclined aus',mat:'Belum Ready',wos:'OPEN'},
+{wo:'WO-20260528-0311',station:'Threshing',desc:'Corong overflow brondolan line 2',mat:'Partial',wos:'OPEN'},
+{wo:'WO-20260528-0312',station:'Pressing',desc:'Debris conveyor – perbaiki chain dan sprocket',mat:'Partial',wos:'OPEN'},
+{wo:'WO-20260529-0313',station:'Threshing',desc:'Bottom Fruits Conveyor chain kendor',mat:'Menunggu',wos:'OPEN'},
+{wo:'WO-20260530-0315',station:'Pressing',desc:'Penggantian v-belt depericarper fan',mat:'All Ready',wos:'OPEN'},
+{wo:'WO-20260526-0293',station:'CPO Washing',desc:'Pasang cover pipa condensor',mat:'All Ready',wos:'OPEN'},
+{wo:'WO-20260516-0250',station:'Boiler',desc:'Penggantian gasket flange pipa steam',mat:'All Ready',wos:'IN PROGRESS'},
+{wo:'WO-20260510-0220',station:'Pressing',desc:'Overhaul screw press unit 3 – worm screw aus',mat:'Belum Ready',wos:'OPEN'},
+];
+const MM_ST=[{name:'Threshing',total:19,done:5,open:14,overdue:3},{name:'Office',total:12,done:5,open:7,overdue:1},{name:'Pressing',total:9,done:3,open:6,overdue:2},{name:'Steam Plant',total:4,done:2,open:2,overdue:1},{name:'CPO Washing',total:3,done:1,open:2,overdue:1},{name:'Boiler',total:4,done:3,open:1,overdue:1}];
+const KPI=[
+{name:'WO Completion Rate',val:'80%',target:'Target: 85% · Gap: −5%',pct:80,col:'#BA7517',sc:'b-warn',status:'Perlu peningkatan'},
+{name:'MTTR',val:'2.1 hari',target:'Target: ≤2.0 hari',pct:74,col:'#BA7517',sc:'b-warn',status:'Perlu peningkatan'},
+{name:'Machine Availability',val:'96.7%',target:'Target: 95% · Melampaui',pct:97,col:'#3B6D11',sc:'b-good',status:'Tercapai'},
+{name:'OER',val:'22.6%',target:'Target: 22% · Melampaui',pct:100,col:'#3B6D11',sc:'b-good',status:'Tercapai'},
+{name:'CPO Losses',val:'1.82%',target:'Batas: <1.80% · +0.02%',pct:91,col:'#BA7517',sc:'b-warn',status:'Perlu perhatian'},
+{name:'Downtime mesin',val:'14.2 jam',target:'Target: ≤10 jam · +4.2',pct:60,col:'#E24B4A',sc:'b-bad',status:'Tidak tercapai'},
+{name:'PM Compliance',val:'91%',target:'Target: 90% · Melampaui',pct:91,col:'#3B6D11',sc:'b-good',status:'Tercapai'},
+{name:'WO Overdue Rate',val:'6.8%',target:'Target: ≤5% · Gap: +1.8%',pct:62,col:'#E24B4A',sc:'b-bad',status:'Tidak tercapai'},
+{name:'Office Completion',val:'85%',target:'Target: 85% · Tepat sasaran',pct:85,col:'#3B6D11',sc:'b-good',status:'Tercapai'},
+];
+const AN_M=[{name:'AGUS PRAYITNO',init:'AP',assigned:12,done:10,avg:1.8},{name:'BUDI SANTOSO',init:'BS',assigned:11,done:9,avg:2.0},{name:'HENDRA WIJAYA',init:'HW',assigned:9,done:8,avg:1.6},{name:'RIZKI RAMADHAN',init:'RR',assigned:8,done:6,avg:2.4},{name:'SIHOMBING',init:'SH',assigned:7,done:5,avg:2.8}];
+const EQM={Pressing:['Screw Press Unit 1','Screw Press Unit 2','Screw Press Unit 3','Cross Conveyor','Depericarper Fan','Hydraulic Power Pack'],Threshing:['Bottom Fruits Conveyor','Empty Bunch Conveyor No.1','Empty Bunch Conveyor No.2','Fruit Elevator No.1','Fruit Elevator No.2','Thresher Drum Line 1'],'Steam Plant':['Recycling Conveyor','Feed Water Pump','Safety Valve','Steam Header'],'CPO Washing Plant':['Condensor Pipe','Washing Tank','Sludge Pump','Vacuum Dryer'],Boiler:['Boiler Shell Unit 1','Feed Water Pump','FD Fan','Ekonomizer'],Clarification:['Vibrating Screen','Oil Purifier','Sludge Separator'],Kernel:['Nut Cracker','LTDS Fan','Hydrocyclone'],Office:['AC Unit','Genset','Komputer / PC','Instalasi Air','Kendaraan Operasional']};
+const MD_EQ=[{code:'EQ-3-5948-57',name:'Bottom Fruits Conveyor',station:'Threshing',cat:'Mechanical',active:true},{code:'EQ-3-5948-33',name:'Empty Bunch Conveyor',station:'Threshing',cat:'Mechanical',active:true},{code:'EQ-3-5948-34',name:'Empty Bunch Conv. No.2',station:'Threshing',cat:'Mechanical',active:true},{code:'EQ-3-5948-22',name:'Fruit Elevator No.2',station:'Threshing',cat:'Mechanical',active:true},{code:'EQ-3-5948-20',name:'Fruit Elevator No.1',station:'Threshing',cat:'Mechanical',active:true},{code:'EQ-3-5910-12',name:'Cross Conveyor',station:'Pressing',cat:'Mechanical',active:true},{code:'EQ-3-5911-05',name:'Screw Press Unit 1',station:'Pressing',cat:'Mechanical',active:true},{code:'EQ-3-5911-07',name:'Screw Press Unit 3',station:'Pressing',cat:'Mechanical',active:false},{code:'EQ-2-3012-01',name:'Recycling Conveyor',station:'Steam Plant',cat:'Mechanical',active:true},{code:'EQ-5-7701-03',name:'Condensor Pipe',station:'CPO Washing Plant',cat:'Civil',active:true},{code:'EQ-4-6102-01',name:'Vibrating Screen',station:'Clarification',cat:'Mechanical',active:true},{code:'EQ-6-8201-01',name:'Nut Cracker',station:'Kernel',cat:'Mechanical',active:true},{code:'EQ-1-1001-01',name:'Boiler Shell Unit 1',station:'Boiler',cat:'Mechanical',active:true},{code:'EQ-1-1005-02',name:'Ekonomizer',station:'Boiler',cat:'Mechanical',active:false}];
+const MD_ME=[{name:'AGUS PRAYITNO',init:'AP',jabatan:'Mekanik Senior',spesialis:'Conveyor / Threshing',wo:4,active:true},{name:'BUDI SANTOSO',init:'BS',jabatan:'Mekanik Senior',spesialis:'Pressing / Screw Press',wo:5,active:true},{name:'HENDRA WIJAYA',init:'HW',jabatan:'Mekanik / PIC',spesialis:'Sipil / Fasilitas',wo:3,active:true},{name:'RIZKI RAMADHAN',init:'RR',jabatan:'Mekanik',spesialis:'Elevator / Kernel',wo:2,active:true},{name:'SIHOMBING',init:'SH',jabatan:'PIC Kantor',spesialis:'Administrasi / Office',wo:3,active:true},{name:'MUHAMMAD ALI PASARIBU',init:'MA',jabatan:'Planner',spesialis:'Planning / Monitoring',wo:1,active:true},{name:'DEDI KURNIAWAN',init:'DK',jabatan:'Mekanik',spesialis:'Electrical',wo:0,active:false}];
+const MD_ST=[{name:'Threshing',jenis:'Processing',eq:6,wo:14},{name:'Pressing',jenis:'Processing',eq:5,wo:6},{name:'Steam Plant',jenis:'Utilities',eq:3,wo:2},{name:'CPO Washing Plant',jenis:'Processing',eq:2,wo:2},{name:'Clarification',jenis:'Processing',eq:3,wo:5},{name:'Kernel',jenis:'Processing',eq:2,wo:3},{name:'Boiler',jenis:'Utilities',eq:2,wo:4},{name:'Office',jenis:'Office',eq:4,wo:12}];
+const MD_SC=[{name:'Follow Surat Menyurat ke RMO & HO',station:'Office',interval:'1 Mingguan',due:'2026-06-01',status:'Active'},{name:'Cek Material Gudang setiap Senin',station:'Office',interval:'1 Mingguan',due:'2026-06-01',status:'Active'},{name:'Inspeksi Perumahan LB3, Sampah, Instalasi Air',station:'Office',interval:'1 Mingguan',due:'2026-06-01',status:'Active'},{name:'Pembersihan Kisi Kisi Thressing & Body Line 1',station:'Threshing',interval:'1 Bulanan',due:'2026-06-14',status:'Active'},{name:'Pembersihan Bottom Plate Digester 5',station:'Pressing',interval:'2 Bulanan',due:'2026-07-11',status:'Active'},{name:'Inspeksi K3 – APD dan Jalur Evakuasi',station:'Office',interval:'1 Bulanan',due:'2026-06-07',status:'Active'},{name:'Rekap Administrasi Bulanan ke Head Office',station:'Office',interval:'1 Bulanan',due:'2026-06-10',status:'Active'},{name:'Kalibrasi Pressure Gauge Boiler',station:'Boiler',interval:'1 Bulanan',due:'2026-06-29',status:'Active'}];
+
+const PBC={P1:'b-bad',P2:'b-warn',P3:'b-warn',P4:'b-info'};
+const SBC={OPEN:'b-open','IN PROGRESS':'b-prog',CLOSED:'b-clos'};
+const DAYS=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const MONTHS_ID=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+let ch={},fWO=[...WOS],wkOff=0,moOff=0,selPri='P4',ufArr=[];
+
+/* ── LOGIN ── */
+let pwVis=false;
+function togglePw(){pwVis=!pwVis;document.getElementById('lf-pass').type=pwVis?'text':'password';document.getElementById('eye-icon').innerHTML=pwVis?'<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>':'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';}
+function doLogin(){
+  const mill=document.getElementById('lf-mill').value,user=document.getElementById('lf-user').value.trim(),pass=document.getElementById('lf-pass').value;
+  const e=document.getElementById('lf-err');e.style.display='none';
+  if(!mill){e.textContent='Silakan pilih Mill terlebih dahulu.';e.style.display='block';return;}
+  if(!user){e.textContent='Username tidak boleh kosong.';e.style.display='block';return;}
+  if(!pass){e.textContent='Password tidak boleh kosong.';e.style.display='block';return;}
+  document.getElementById('page-login').style.display='none';
+  document.getElementById('page-app').style.display='block';
+  document.getElementById('tb-mill').textContent='— '+mill;
+  document.getElementById('tb-av').textContent=user.split(' ').map(w=>w[0]).join('').slice(0,3).toUpperCase();
+  nav('dashboard');
+}
+function doLogout(){document.getElementById('page-app').style.display='none';document.getElementById('page-login').style.display='block';}
+document.getElementById('lf-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+
+/* ── NAV ── */
+const VT={dashboard:'Dashboard',workorders:'Work Orders','create-wo':'Buat Work Order Baru','upload-foto':'Upload Foto','maint-weekly':'Maintenance Weekly Plan','proc-weekly':'Processing Weekly Plan','civil-weekly':'Civil Weekly Plan','office-weekly':'Office Weekly Plan',monthly:'Monthly Plan','mon-maint':'Monitoring Maintenance','mon-proc':'Monitoring Processing','mon-office':'Monitoring Office',analytics:'Analytics & KPI',masterdata:'Master Data'};
+function nav(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
+  const v=document.getElementById('v-'+id);if(v)v.classList.add('active');
+  const ni=document.querySelector('[data-view="'+id+'"]');if(ni)ni.classList.add('on');
+  document.getElementById('tb-title').textContent=VT[id]||id;
+  if(id==='workorders'){document.getElementById('wo-lv').style.display='block';document.getElementById('wo-dv').style.display='none';renderWO();}
+  if(id==='dashboard')renderDash();
+  if(id==='maint-weekly')initMW();
+  if(id==='monthly')initMP();
+  if(id==='mon-maint')initMM();
+  if(id==='mon-proc')initMP2();
+  if(id==='mon-office')initMO();
+  if(id==='analytics')initAN();
+  if(id==='masterdata')initMD();
+  if(id==='create-wo'){document.getElementById('cwo-f').style.display='block';document.getElementById('cwo-ok').style.display='none';}
+  if(id==='upload-foto'){document.getElementById('uf-fa').style.display='block';document.getElementById('uf-ok').style.display='none';}
+  document.getElementById('main-content').scrollTop=0;
+}
+
+/* ── CHART HELPER ── */
+function mkCh(id,cfg){if(ch[id]){ch[id].destroy();}const c=document.getElementById(id);if(!c)return;ch[id]=new Chart(c,cfg);}
+
+/* ── DASHBOARD ── */
+function renderDash(){
+  document.getElementById('d-wo-list').innerHTML=WOS.slice(0,5).map(w=>`<div style="display:flex;align-items:flex-start;justify-content:space-between;padding:9px 0;border-bottom:0.5px solid var(--bd)"><div><div class="wo-link" onclick="openDet(${w.id})">${w.wo}</div><div style="font-size:11px;color:var(--tx2);margin-top:2px">${w.desc.slice(0,50)}${w.desc.length>50?'…':''}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;margin-left:8px"><span class="bdg ${SBC[w.status]||'b-open'}">${w.status}</span><span class="bdg ${PBC[w.priority]||'b-info'}">${w.priority}</span></div></div>`).join('');
+  document.getElementById('d-sched-list').innerHTML=[{name:'Follow Surat Menyurat ke RMO & HO',meta:'Office · 1 Weekly',due:'2026-06-01',soon:true},{name:'Cek Material Gudang setiap Senin',meta:'Office · 1 Weekly',due:'2026-06-01',soon:true},{name:'Inspeksi Perumahan LB3, Sampah, Air',meta:'Office · 1 Weekly',due:'2026-06-01',soon:true},{name:'Pembersihan Kisi Kisi Thressing Line 1',meta:'Threshing · 1 Monthly',due:'2026-06-14',soon:false},{name:'Pembersihan Bottom Plate Digester 5',meta:'Pressing · 2 Monthly',due:'2026-07-11',soon:false}].map(s=>`<div style="display:flex;align-items:flex-start;justify-content:space-between;padding:9px 0;border-bottom:0.5px solid var(--bd)"><div><div style="font-size:12px;font-weight:500">${s.name}</div><div style="font-size:11px;color:var(--tx2);margin-top:2px">${s.meta}</div></div><div style="font-size:11px;font-weight:500;flex-shrink:0;margin-left:8px;color:${s.soon?'var(--red)':'var(--tx2)'}">${s.due}</div></div>`).join('');
+  mkCh('dashBar',{type:'bar',data:{labels:['Threshing','Office','Pressing','Steam Plant','CPO Washing'],datasets:[{label:'Open',data:[14,7,6,2,2],backgroundColor:'#1a6fd4',borderRadius:3,borderSkipped:false},{label:'Selesai',data:[5,5,3,2,1],backgroundColor:'#3B6D11',borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11},color:'#888780'},grid:{display:false}},y:{ticks:{font:{size:11},color:'#888780'},grid:{color:'rgba(0,0,0,0.06)'},beginAtZero:true}}}});
+}
+
+/* ── WO LIST ── */
+function renderWO(){
+  document.getElementById('wo-info').textContent='Menampilkan '+fWO.length+' dari '+WOS.length+' work order';
+  document.getElementById('wo-tbody').innerHTML=fWO.map(w=>`<tr><td><span class="wo-link" onclick="openDet(${w.id})">${w.wo}</span>${w.isNew?'<span class="new-tag">Baru</span>':''}</td><td style="font-size:12px">${w.station}</td><td style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${w.desc}</td><td><span class="bdg ${PBC[w.priority]||'b-info'}">${w.priority}</span></td><td><div style="display:flex;gap:3px"><span class="bdg b-blue">Monthly</span><span class="bdg b-gray">No</span></div></td><td><span class="bdg ${SBC[w.status]||'b-open'}">${w.status}</span></td></tr>`).join('');
+}
+function filterWO(){const st=document.getElementById('wo-f-st').value,sv=document.getElementById('wo-f-sv').value,pr=document.getElementById('wo-f-pr').value;fWO=WOS.filter(w=>(!st||w.station===st)&&(!sv||w.status===sv)&&(!pr||w.priority===pr));renderWO();}
+function resetWOF(){['wo-f-st','wo-f-sv','wo-f-pr'].forEach(id=>document.getElementById(id).value='');fWO=[...WOS];renderWO();}
+function openDet(id){
+  const w=WOS.find(x=>x.id===id);if(!w)return;
+  document.getElementById('d-num').textContent=w.wo;
+  const sb=document.getElementById('d-sb');sb.className='bdg '+(SBC[w.status]||'b-open');sb.textContent=w.status;
+  const pb=document.getElementById('d-pb');pb.className='bdg '+(PBC[w.priority]||'b-info');pb.textContent=w.priority;
+  document.getElementById('d-cre').textContent='Created: '+w.created;
+  document.getElementById('d-ms').textContent='BUNGA TANJUNG MILL / '+w.station;
+  document.getElementById('d-eq').innerHTML=w.equipment+(w.eqcode?'<br><span style="font-size:11px;color:var(--tx2)">'+w.eqcode+'</span>':'');
+  document.getElementById('d-ct').textContent=w.category;
+  document.getElementById('d-pr').innerHTML='<span class="bdg '+(PBC[w.priority]||'b-info')+'">'+w.priority+'</span>';
+  document.getElementById('d-rep').textContent=w.reporter;
+  document.getElementById('d-ass').textContent=w.assignee;
+  document.getElementById('d-desc').textContent=w.desc;
+  nav('workorders');
+  document.getElementById('wo-lv').style.display='none';
+  document.getElementById('wo-dv').style.display='block';
+}
+function backWO(){document.getElementById('wo-lv').style.display='block';document.getElementById('wo-dv').style.display='none';renderWO();}
+
+/* ── CREATE WO ── */
+function updEQ(){const st=document.getElementById('cwo-st').value,s=document.getElementById('cwo-eq');s.innerHTML='<option value="">— Pilih Equipment —</option>';if(st&&EQM[st])EQM[st].forEach(e=>{const o=document.createElement('option');o.value=e;o.textContent=e;s.appendChild(o);});}
+function setPri(p,el){selPri=p;document.querySelectorAll('.pb').forEach(b=>b.className='pb');const c={P1:'sp1',P2:'sp2',P3:'sp3',P4:'sp4'};el.classList.add(c[p]);}
+function showCWOFile(i){document.getElementById('cwo-fn').textContent=i.files.length?'📎 '+Array.from(i.files).map(f=>f.name).join(', '):'';}
+function submitCWO(){
+  const st=document.getElementById('cwo-st').value,eq=document.getElementById('cwo-eq').value,cat=document.getElementById('cwo-cat').value,type=document.getElementById('cwo-type').value,desc=document.getElementById('cwo-desc').value.trim();
+  if(!st||!eq||!cat||!type||!desc){alert('Lengkapi semua field yang wajib diisi (*).');return;}
+  const n=new Date(),pad=x=>String(x).padStart(2,'0'),ds=n.getFullYear()+''+pad(n.getMonth()+1)+''+pad(n.getDate());
+  document.getElementById('cwo-num').textContent='WO-'+ds+'-0313';
+  document.getElementById('cwo-prev').innerHTML=`<div style="font-size:12px;display:grid;grid-template-columns:auto 1fr;gap:3px 14px"><span style="color:var(--tx2)">Station</span><span style="font-weight:500">${st}</span><span style="color:var(--tx2)">Equipment</span><span style="font-weight:500">${eq}</span><span style="color:var(--tx2)">Kategori</span><span>${cat} / ${type}</span><span style="color:var(--tx2)">Priority</span><span>${selPri}</span></div>`;
+  document.getElementById('cwo-f').style.display='none';document.getElementById('cwo-ok').style.display='block';
+}
+function resetCWO(){
+  document.getElementById('cwo-st').value='';document.getElementById('cwo-eq').innerHTML='<option value="">— Pilih Station dulu —</option>';
+  document.getElementById('cwo-cat').value='';document.getElementById('cwo-type').value='';document.getElementById('cwo-desc').value='';document.getElementById('cwo-fn').textContent='';
+  selPri='P4';document.querySelectorAll('.pb').forEach((b,i)=>{b.className='pb';if(i===3)b.classList.add('sp4');});
+  document.getElementById('cwo-f').style.display='block';document.getElementById('cwo-ok').style.display='none';
+}
+
+/* ── UPLOAD FOTO ── */
+function ufDrop(e){e.preventDefault();document.getElementById('dz').style.background='';ufFiles(e.dataTransfer.files);}
+function ufFiles(files){ufArr=[...ufArr,...Array.from(files)];renderUFP();}
+function renderUFP(){
+  const pa=document.getElementById('uf-pa'),pg=document.getElementById('uf-pg'),btn=document.getElementById('uf-btn');
+  if(!ufArr.length){pa.style.display='none';btn.disabled=true;btn.style.opacity='.5';btn.style.cursor='not-allowed';return;}
+  pa.style.display='block';btn.disabled=false;btn.style.opacity='1';btn.style.cursor='pointer';
+  document.getElementById('uf-cnt').textContent=ufArr.length+' file dipilih';
+  pg.innerHTML=ufArr.map((f,i)=>`<div style="border:0.5px solid var(--bd);border-radius:var(--rs);overflow:hidden"><div style="aspect-ratio:4/3;background:var(--s2);display:flex;align-items:center;justify-content:center;font-size:28px">📷</div><div style="padding:7px 9px"><div style="font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.name}</div><div style="font-size:10px;color:var(--tx2);margin-top:2px">${f.size<1048576?Math.round(f.size/1024)+' KB':(f.size/1048576).toFixed(1)+' MB'}</div><input type="text" placeholder="Keterangan foto..." style="width:100%;border:0.5px solid var(--bd2);border-radius:4px;padding:4px 6px;font-size:11px;margin-top:6px;font-family:var(--font)"></div></div>`).join('');
+}
+function submitUF(){
+  const n=new Date();document.getElementById('uf-sub').textContent=ufArr.length+' foto berhasil diupload ke WO-20260529-0313 pada 29 Mei 2026, '+n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('uf-fa').style.display='none';document.getElementById('uf-ok').style.display='block';
+}
+function resetUF(){ufArr=[];document.getElementById('uf-file').value='';renderUFP();document.getElementById('uf-fa').style.display='block';document.getElementById('uf-ok').style.display='none';}
+
+/* ── MAINT WEEKLY ── */
+function initMW(){document.getElementById('mw-lbl').textContent=wkLbl(wkOff);renderMW();}
+function wkLbl(o){const b=new Date(2026,4,26),s=new Date(b);s.setDate(b.getDate()+o*7);const e=new Date(s);e.setDate(s.getDate()+5);const f=d=>d.getDate()+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.getMonth()];return'Minggu '+f(s)+' – '+f(e)+' '+e.getFullYear();}
+function chgWeek(d){wkOff+=d;document.getElementById('mw-lbl').textContent=wkLbl(wkOff);renderMW();}
+function renderMW(){
+  const fd=document.getElementById('mw-day').value,fs=document.getElementById('mw-st').value;
+  const data=MWP.filter(p=>(!fd||p.day===fd)&&(!fs||p.station===fs));
+  const tot=data.length,done=data.filter(p=>p.status==='CLOSED').length,pct=tot?Math.round(done/tot*100):0;
+  document.getElementById('mw-met').innerHTML=`<div class="sm"><div class="sm-lbl">Total Plan</div><div class="sm-val c-blue">${tot}</div><div class="sm-sub">minggu ini</div></div><div class="sm"><div class="sm-lbl">Selesai</div><div class="sm-val c-green">${done}</div><div class="sm-sub">sudah dikerjakan</div></div><div class="sm"><div class="sm-lbl">Open</div><div class="sm-val c-amber">${data.filter(p=>p.status!=='CLOSED').length}</div><div class="sm-sub">belum dikerjakan</div></div><div class="sm"><div class="sm-lbl">Terlambat</div><div class="sm-val c-red">${data.filter(p=>p.status==='OPEN'&&['Senin','Selasa','Rabu','Kamis'].includes(p.day)).length}</div><div class="sm-sub">lewat jadwal</div></div>`;
+  document.getElementById('mw-pct').textContent=pct+'%';document.getElementById('mw-bar').style.width=pct+'%';
+  const days=fd?[fd]:DAYS;let html='';
+  days.forEach(day=>{
+    const rows=data.filter(p=>p.day===day);if(!rows.length)return;
+    const isTd=day==='Jumat'&&wkOff===0;
+    html+=`<tr style="background:var(--s2)"><td colspan="7" style="padding:5px 10px;font-size:11px;font-weight:500;color:var(--tx2);letter-spacing:.04em">${day.toUpperCase()}${isTd?'<span class="today-tag">Hari ini</span>':''}</td></tr>`;
+    rows.forEach(p=>{
+      const ini=p.pic==='Unassigned'?'?':p.pic.split(' ').slice(0,2).map(w=>w[0]).join('');
+      const pc=p.pic==='Unassigned'?'background:var(--s2);color:var(--tx2)':'background:var(--blue-bg);color:#0C447C';
+      html+=`<tr class="${p.isToday&&wkOff===0?'today-row':''}"><td style="font-size:11px;color:var(--tx2)">${p.day}</td><td><span class="wo-link">${p.wo}</span></td><td style="font-size:12px">${p.station}</td><td style="font-size:12px">${p.desc.slice(0,60)}${p.desc.length>60?'…':''}</td><td style="font-size:11px;color:var(--tx2)">${p.planner}</td><td><div style="display:flex;align-items:center;gap:5px"><div class="av-sm" style="${pc}">${ini}</div><span style="font-size:11px">${p.pic}</span></div></td><td><span class="bdg ${SBC[p.status]||'b-open'}">${p.status==='CLOSED'?'Selesai':p.status}</span></td></tr>`;
+    });
+  });
+  document.getElementById('mw-tbody').innerHTML=html||'<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--tx2)">Tidak ada jadwal.</td></tr>';
+}
+
+/* ── MONTHLY PLAN ── */
+function initMP(){renderMPT();renderMPH();}
+function chgMonth(d){moOff+=d;const b=4+moOff,m=((b%12)+12)%12,y=2026+Math.floor(b/12);document.getElementById('mp-lbl').textContent=MONTHS_ID[m]+' '+y;}
+function mpTab(t){['a','h'].forEach(x=>{document.getElementById('mp-t'+x).className='tab'+(x===t?' on':'');document.getElementById('mp-v'+x).style.display=x===t?'block':'none';});}
+function mpMC(m){return{'All Ready':'b-good',Partial:'b-warn',Menunggu:'b-clos','Belum Ready':'b-bad'}[m]||'b-clos';}
+function renderMPT(){
+  document.getElementById('mp-tbody').innerHTML=MPI.map((r,i)=>`<tr><td><span class="wo-link">${r.wo}</span></td><td style="font-size:12px">${r.station}</td><td style="font-size:12px">${r.desc}</td><td><span class="bdg ${mpMC(r.mat)}" id="mp-m-${i}">${r.mat}</span></td><td><span class="bdg ${SBC[r.wos]||'b-open'}">${r.wos}</span></td><td><button class="btn-sm" onclick="cycMat(${i})">Update</button></td></tr>`).join('');
+  updMPS();
+}
+function cycMat(i){const c={'Belum Ready':'Partial','Partial':'All Ready','Menunggu':'Partial','All Ready':'Menunggu'};MPI[i].mat=c[MPI[i].mat]||'Partial';const el=document.getElementById('mp-m-'+i);el.textContent=MPI[i].mat;el.className='bdg '+mpMC(MPI[i].mat);updMPS();}
+function updMPS(){
+  const r=MPI.filter(x=>x.mat==='All Ready').length,p=MPI.filter(x=>x.mat==='Partial'||x.mat==='Menunggu').length,n=MPI.filter(x=>x.mat==='Belum Ready').length,pct=Math.round(r/MPI.length*100);
+  document.getElementById('mp-r').textContent=r;document.getElementById('mp-p').textContent=p;document.getElementById('mp-n').textContent=n;
+  document.getElementById('mp-pct').textContent=pct+'%';document.getElementById('mp-bar').style.width=pct+'%';
+}
+function renderMPH(){
+  document.getElementById('mp-hist').innerHTML=[{wo:'WO-20260513-0174',station:'Office',desc:'Buat area tunggu pemain bola Desa Bunga Tanjung',wos:'OPEN'},{wo:'WO-20260513-0173',station:'Office',desc:'Buat tiang Gawang lapangan bola Desa Bunga Tanjung',wos:'OPEN'},{wo:'WO-20260430-0180',station:'Threshing',desc:'Penggantian bearing thresher drum line 1 dan 2',wos:'CLOSED'},{wo:'WO-20260415-0155',station:'Steam Plant',desc:'Overhaul pompa feed water boiler unit 2',wos:'CLOSED'}].map(h=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:0.5px solid var(--bd)"><span class="wo-link" style="min-width:130px">${h.wo}</span><span style="font-size:12px;color:var(--tx2);min-width:80px">${h.station}</span><span style="font-size:12px;flex:1">${h.desc}</span><div style="display:flex;gap:6px;flex-shrink:0"><span class="bdg b-good">All Ready</span><span class="bdg ${SBC[h.wos]||'b-open'}">${h.wos}</span></div></div>`).join('');
+}
+
+/* ── MON MAINT ── */
+function initMM(){
+  mkCh('mm-trend',{type:'line',data:{labels:['Jan','Feb','Mar','Apr','Mei'],datasets:[{label:'WO Masuk',data:[38,42,35,45,53],borderColor:'#1a6fd4',backgroundColor:'#E6F1FB',borderWidth:2,pointRadius:4,pointBackgroundColor:'#1a6fd4',fill:true,tension:.3},{label:'Selesai',data:[30,35,28,38,33],borderColor:'#3B6D11',backgroundColor:'transparent',borderWidth:2,pointRadius:4,pointBackgroundColor:'#3B6D11',fill:false,tension:.3},{label:'Overdue',data:[4,3,5,2,9],borderColor:'#E24B4A',backgroundColor:'transparent',borderWidth:1.5,borderDash:[4,3],pointRadius:3,pointBackgroundColor:'#E24B4A',fill:false,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11},color:'#888780'},grid:{display:false}},y:{ticks:{font:{size:11},color:'#888780'},grid:{color:'rgba(0,0,0,0.05)'},beginAtZero:true}}}});
+  mkCh('mm-cat',{type:'doughnut',data:{labels:['Mechanical','Civil','Office','Electrical'],datasets:[{data:[58,20,15,7],backgroundColor:['#378ADD','#639922','#EF9F27','#888780'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'62%'}});
+  mkCh('mm-bar',{type:'bar',data:{labels:MM_ST.map(s=>s.name),datasets:[{label:'Open',data:MM_ST.map(s=>s.open),backgroundColor:'#1a6fd4',borderRadius:3,borderSkipped:false},{label:'Selesai',data:MM_ST.map(s=>s.done),backgroundColor:'#3B6D11',borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11},color:'#888780'},grid:{display:false}},y:{ticks:{font:{size:11},color:'#888780'},grid:{color:'rgba(0,0,0,0.05)'},beginAtZero:true}}}});
+  document.getElementById('mm-st-tb').innerHTML=MM_ST.map(s=>{const p=Math.round(s.done/s.total*100),c=p>=70?'#3B6D11':p>=40?'#BA7517':'#A32D2D';return`<tr><td style="font-size:12px;font-weight:500">${s.name}</td><td style="font-size:12px">${s.total}</td><td style="font-size:12px;color:#3B6D11;font-weight:500">${s.done}</td><td style="font-size:12px">${s.open}</td><td style="font-size:12px;color:${s.overdue>0?'#A32D2D':'var(--tx2)'};font-weight:${s.overdue>0?500:400}">${s.overdue}</td><td><div class="pb-wrap"><div class="pb-bg"><div class="pb-fg" style="width:${p}%;background:${c}"></div></div><div class="pb-pct" style="color:${c}">${p}%</div></div></td></tr>`;}).join('');
+}
+
+/* ── MON PROC ── */
+function initMP2(){
+  mkCh('mp-trend',{type:'line',data:{labels:['Jan','Feb','Mar','Apr','Mei'],datasets:[{label:'Masuk',data:[26,29,24,31,37],borderColor:'#1a6fd4',backgroundColor:'#E6F1FB',borderWidth:2,pointRadius:4,pointBackgroundColor:'#1a6fd4',fill:true,tension:.3},{label:'Selesai',data:[22,25,21,27,23],borderColor:'#3B6D11',backgroundColor:'transparent',borderWidth:2,pointRadius:4,pointBackgroundColor:'#3B6D11',fill:false,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11},color:'#888780'},grid:{display:false}},y:{ticks:{font:{size:11},color:'#888780'},grid:{color:'rgba(0,0,0,0.05)'},beginAtZero:true}}}});
+  mkCh('mp-st',{type:'bar',data:{labels:['Threshing','Pressing','Clarification','Kernel','Boiler'],datasets:[{label:'Open',data:[8,5,3,2,1],backgroundColor:'#378ADD',borderRadius:3,borderSkipped:false},{label:'Selesai',data:[3,4,2,1,3],backgroundColor:'#3B6D11',borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10},color:'#888780'},grid:{display:false}},y:{ticks:{font:{size:11},color:'#888780'},grid:{color:'rgba(0,0,0,0.05)'},beginAtZero:true}}}});
+}
+
+/* ── MON OFFICE ── */
+function initMO(){
+  mkCh('mo-trend',{type:'line',data:{labels:['Jan','Feb','Mar','Apr','Mei'],datasets:[{label:'Masuk',data:[14,16,15,18,21],borderColor:'#1a6fd4',backgroundColor:'#E6F1FB',borderWidth:2,pointRadius:4,pointBackgroundColor:'#1a6fd4',fill:true,tension:.3},{label:'Selesai',data:[12,14,14,16,15],borderColor:'#3B6D11',backgroundColor:'transparent',borderWidth:2,pointRadius:4,pointBackgroundColor:'#3B6D11',fill:false,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11},color:'#888780'},grid:{display:false}},y:{ticks:{font:{size:11},color:'#888780'},grid:{color:'rgba(0,0,0,0.05)'},beginAtZero:true}}}});
+  mkCh('mo-type',{type:'doughnut',data:{labels:['Rutin/Mingguan','Fasilitas','Administrasi','K3/Safety'],datasets:[{data:[52,24,14,10],backgroundColor:['#378ADD','#639922','#EF9F27','#888780'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'62%'}});
+  document.getElementById('mo-sched').innerHTML=[{name:'Follow Surat Menyurat ke RMO & HO',int:'1 Mingguan',due:'2026-06-01',cls:'due-soon'},{name:'Cek Material Gudang setiap Senin',int:'1 Mingguan',due:'2026-06-01',cls:'due-soon'},{name:'Inspeksi Perumahan (LB3, Sampah, Air)',int:'1 Mingguan',due:'2026-06-01',cls:'due-soon'},{name:'Inspeksi K3 bulanan – APD dan jalur evakuasi',int:'1 Bulanan',due:'2026-06-07',cls:'due-mid'},{name:'Rekap administrasi bulanan ke Head Office',int:'1 Bulanan',due:'2026-06-10',cls:'due-ok'}].map(s=>`<div class="sched-row"><div><div style="font-size:12px;font-weight:500">${s.name}</div><div style="font-size:11px;color:var(--tx2);margin-top:3px">${s.int} · Office</div></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><div class="${s.cls}">${s.due}</div><span class="bdg b-good">Active</span></div></div>`).join('');
+}
+
+/* ── ANALYTICS ── */
+function initAN(){
+  document.getElementById('kpi-grid').innerHTML=KPI.map(k=>`<div class="kpi-card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><div style="font-size:12px;font-weight:500">${k.name}</div><span class="bdg ${k.sc}">${k.status}</span></div><div style="font-size:22px;font-weight:500;margin-bottom:2px;color:${k.col}">${k.val}</div><div style="font-size:11px;color:var(--tx2)">${k.target}</div><div class="kpi-gauge"><div class="kpi-gauge-fg" style="width:${k.pct}%;background:${k.col}"></div></div></div>`).join('');
+  mkCh('an-cr',{type:'line',data:{labels:['Jan','Feb','Mar','Apr','Mei'],datasets:[{label:'Actual',data:[79,83,80,84,80],borderColor:'#1a6fd4',backgroundColor:'#E6F1FB',borderWidth:2,pointRadius:4,pointBackgroundColor:'#1a6fd4',fill:true,tension:.3},{label:'Target',data:[85,85,85,85,85],borderColor:'#E24B4A',backgroundColor:'transparent',borderWidth:1.5,borderDash:[5,4],pointRadius:0,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11},color:'#888780'},grid:{display:false}},y:{ticks:{font:{size:11},color:'#888780'},grid:{color:'rgba(0,0,0,0.05)'},min:70,max:100}}}});
+  mkCh('an-dt',{type:'bar',data:{labels:['Jan','Feb','Mar','Apr','Mei'],datasets:[{label:'Downtime',data:[7.8,9.2,8.5,11.3,14.2],backgroundColor:['#3B6D11','#3B6D11','#3B6D11','#E24B4A','#E24B4A'],borderRadius:3,borderSkipped:false},{label:'Target',data:[10,10,10,10,10],type:'line',borderColor:'#BA7517',borderWidth:1.5,borderDash:[5,4],pointRadius:0,backgroundColor:'transparent'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11},color:'#888780'},grid:{display:false}},y:{ticks:{font:{size:11},color:'#888780'},grid:{color:'rgba(0,0,0,0.05)'},beginAtZero:true,max:18}}}});
+  document.getElementById('an-mech').innerHTML=AN_M.map((m,i)=>{const p=Math.round(m.done/m.assigned*100),c=p>=80?'#3B6D11':p>=65?'#BA7517':'#A32D2D',stars='★'.repeat(p>=85?5:p>=75?4:p>=65?3:2)+'☆'.repeat(p>=85?0:p>=75?1:p>=65?2:3),rb=i===0?'#EF9F27':i===1?'#888780':i===2?'#D85A30':'var(--s2)',rc=i<3?'#fff':'var(--tx2)';return`<tr><td><div style="width:22px;height:22px;border-radius:50%;background:${rb};color:${rc};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500">${i+1}</div></td><td><div style="display:flex;align-items:center;gap:7px"><div class="av-sm">${m.init}</div><span style="font-size:12px;font-weight:500">${m.name}</span></div></td><td style="font-size:12px">${m.assigned}</td><td style="font-size:12px;color:#3B6D11;font-weight:500">${m.done}</td><td style="font-size:12px">${m.avg.toFixed(1)} hari</td><td><div class="pb-wrap"><div class="pb-bg"><div class="pb-fg" style="width:${p}%;background:${c}"></div></div><div class="pb-pct" style="color:${c}">${p}%</div></div></td><td style="color:#EF9F27;font-size:13px">${stars}</td></tr>`;}).join('');
+  document.getElementById('an-alerts').innerHTML=`<div class="alert alert-red"><svg viewBox="0 0 24 24" stroke="#A32D2D" fill="none" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><div><div class="alert-title" style="color:#A32D2D">Downtime mesin melebihi target (+4.2 jam)</div><div class="alert-body" style="color:#791F1F">Prioritaskan penyelesaian WO overdue di Threshing dan Pressing. Jadwalkan preventive maintenance agar downtime tidak meningkat ke Juni.</div></div></div><div class="alert alert-amber"><svg viewBox="0 0 24 24" stroke="#854F0B" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><div><div class="alert-title" style="color:#854F0B">WO Overdue Rate di atas target (6.8% vs 5%)</div><div class="alert-body" style="color:#633806">Segera assign mekanik ke WO yang belum ter-assign. Pertimbangkan redistribusi beban kerja mekanik.</div></div></div><div class="alert alert-amber"><svg viewBox="0 0 24 24" stroke="#854F0B" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg><div><div class="alert-title" style="color:#854F0B">CPO Losses melewati batas (1.82% vs 1.80%)</div><div class="alert-body" style="color:#633806">Cek kondisi vibrating screen, pompa sludge, dan vacuum dryer di Clarification. Pastikan settingan screw press optimal.</div></div></div><div class="alert alert-green"><svg viewBox="0 0 24 24" stroke="#3B6D11" fill="none" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg><div><div class="alert-title" style="color:#3B6D11">OER dan Machine Availability melampaui target</div><div class="alert-body" style="color:#27500A">Pertahankan jadwal PM yang sudah berjalan baik. PM Compliance 91% menunjukkan sistem preventive maintenance berjalan efektif.</div></div></div>`;
+}
+
+/* ── MASTER DATA ── */
+function initMD(){renderMDEq();renderMDMe();renderMDSt();renderMDSc();}
+function mdTab(t){['eq','me','st','sc'].forEach(x=>{document.getElementById('md-t'+x).className='tab'+(x===t?' on':'');document.getElementById('md-v'+x).style.display=x===t?'block':'none';});}
+function renderMDEq(){
+  const q=document.getElementById('md-eq-q').value.toLowerCase(),st=document.getElementById('md-eq-st').value;
+  const data=MD_EQ.filter(e=>(!q||e.name.toLowerCase().includes(q)||e.code.toLowerCase().includes(q))&&(!st||e.station===st));
+  document.getElementById('md-eq-info').textContent='Menampilkan '+data.length+' dari '+MD_EQ.length+' equipment';
+  document.getElementById('md-eq-tb').innerHTML=data.map(e=>`<tr><td style="font-size:11px;font-family:monospace;color:var(--tx2)">${e.code}</td><td style="font-size:12px;font-weight:500">${e.name}</td><td style="font-size:12px">${e.station}</td><td><span class="bdg b-eq">${e.cat}</span></td><td><span class="bdg ${e.active?'b-good':'b-clos'}">${e.active?'Aktif':'Nonaktif'}</span></td><td><button class="btn-sm">Edit</button><button class="btn-sm" style="border-color:#F09595;color:#A32D2D">Hapus</button></td></tr>`).join('');
+}
+function renderMDMe(){document.getElementById('md-me-tb').innerHTML=MD_ME.map(m=>`<tr><td><div class="av-sm">${m.init}</div></td><td style="font-size:12px;font-weight:500">${m.name}</td><td style="font-size:12px">${m.jabatan}</td><td><span class="bdg b-mech" style="font-size:10px">${m.spesialis}</span></td><td style="font-size:12px;text-align:center">${m.wo}</td><td><span class="bdg ${m.active?'b-good':'b-clos'}">${m.active?'Aktif':'Nonaktif'}</span></td><td><button class="btn-sm">Edit</button><button class="btn-sm" style="border-color:#F09595;color:#A32D2D">Hapus</button></td></tr>`).join('');}
+function renderMDSt(){document.getElementById('md-st-tb').innerHTML=MD_ST.map(s=>`<tr><td style="font-size:12px;font-weight:500">${s.name}</td><td style="font-size:12px">${s.jenis}</td><td style="font-size:12px;text-align:center">${s.eq}</td><td style="font-size:12px;text-align:center;color:${s.wo>10?'var(--red)':s.wo>5?'var(--amber)':'var(--green)'};font-weight:500">${s.wo}</td><td><span class="bdg b-good">Aktif</span></td><td><button class="btn-sm">Edit</button><button class="btn-sm" style="border-color:#F09595;color:#A32D2D">Hapus</button></td></tr>`).join('');}
+function renderMDSc(){
+  const td=new Date(2026,4,29);
+  document.getElementById('md-sc-list').innerHTML=MD_SC.map(s=>{const due=new Date(s.due),diff=Math.round((due-td)/(1000*60*60*24)),cls=diff<=3?'due-soon':diff<=14?'due-mid':'due-ok',lbl=diff<=0?'Jatuh tempo!':diff+' hari lagi';return`<div class="sched-row"><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:500">${s.name}</div><div style="font-size:11px;color:var(--tx2);margin-top:3px">${s.station} · ${s.interval}</div></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><div class="${cls}">${s.due} · ${lbl}</div><span class="bdg b-good">${s.status}</span><button class="btn-sm">Edit</button><button class="btn-sm" style="border-color:#F09595;color:#A32D2D">Hapus</button></div></div>`;}).join('');
+}
+</script></body></html>
